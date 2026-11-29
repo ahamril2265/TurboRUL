@@ -274,3 +274,53 @@ Format: one entry per non-trivial choice.
   Measured after the change: ~2.2 ms per prediction. Correctness: `test_fast_last_row_features_
   match_reference` compares all 225 features to the reference (rtol 1e-9), and the existing parity
   test still checks API output against the offline evaluation on 4 real engines.
+
+## D-22: Packaging - what was built, and what was and was not verified
+- Phase: 9
+- Decision: One `Dockerfile` (python:3.11-slim + libgomp1, non-root user, editable install of the
+  package, `requirements-serve.txt`) used by two compose services (`api`, `dashboard`) that differ
+  only in the command; `models/final`, `configs`, `reports`, `examples` are copied into the image;
+  `./data` is mounted read-only into the dashboard; MLflow runs from the official image on
+  `./mlflow`. CI (`.github/workflows/ci.yml`): ruff, `black --check`, pytest on every push/PR, plus
+  a job that builds the image and smoke-tests `/health`.
+- Alternatives considered: separate images per service (duplicated layers); baking data into the
+  image (large, and the NASA files are re-downloadable); a training service in compose.
+- Verified (Docker Desktop, Windows host, 2026-11-29):
+  - `docker compose build` succeeds; `docker compose up -d` starts all three services; the API
+    container becomes healthy, the dashboard starts after it.
+  - API in the container: `/health` ok, and `/predict` for test engine 91 returns 28.46 (critical),
+    identical to the local and offline value (so the CPU-only XGBoost build gives the same result).
+  - Dashboard in the container (opened in a browser): fleet overview renders all 100 engines
+    (17 critical / 26 warning / 57 healthy), proving the `./data` mount and the service-name API
+    URL work; no tracebacks in its log.
+  - MLflow container: `/health` OK and the REST API returns the `turborul` experiment with all 8
+    runs from the migrated database.
+  - The CI commands, run in a clean `python:3.11-slim` Linux container from a copy of only the
+    git-visible files (no data, no `.venv`) with `requirements-dev.txt`: ruff clean, black clean,
+    59 passed, 1 skipped (the real-data parity test, skipped because `data/interim` is absent).
+    The same commands also pass in a clean Windows venv. `docker compose config` and the workflow
+    YAML both parse.
+- Problem found and fixed while verifying: the first image was **2.36 GB**. `docker history` and
+  `du` showed 417 MB of `nvidia` packages plus a 228 MB `xgboost`: on Linux the default `xgboost`
+  wheel depends on NVIDIA GPU libraries (NCCL) that a CPU-only service never uses. Switching to
+  `xgboost-cpu==3.2.0` on Linux (environment marker in `requirements-serve.txt`; Windows/macOS keep
+  `xgboost`) gives the same `import xgboost` module and version, and the image is now **1.24 GB**.
+  Remaining big items: pyarrow (170 MB), scipy (113 MB), pandas (84 MB), plotly (64 MB).
+- NOT verified: the GitHub Actions workflow itself has not run (nothing was pushed), so "CI is
+  green" on GitHub is unproven; its `docker` job (build + `docker run` + curl `/health`) is
+  equivalent to what was run by hand but not executed as a workflow. Also not tested: `docker
+  compose up` from a clone with no `data/` (the dashboard then shows a file-not-found error until
+  `make data` is run, as documented), and ARM / macOS hosts.
+- Known limitation: MLflow artefact paths stored in the database are host paths, so the container
+  UI shows runs, params, metrics and curves but cannot open artefact files.
+
+## D-23: MLflow store moved to `./mlflow/`
+- Phase: 9
+- Decision: `mlflow/mlflow.db` + `mlflow/mlruns/` (previously `mlflow.db` and `mlruns/` in the
+  project root); `.gitignore` ignores `mlflow/`. The 8 existing runs were migrated by rewriting the
+  artefact paths in the SQLite database; all 8 runs and their artefact folders were read back
+  successfully afterwards.
+- Alternatives considered: mount the whole project into the MLflow container; re-run all training.
+- Why: A single self-contained folder can be mounted into the MLflow container without exposing
+  the rest of the repository, and re-running ~10 minutes of training only to relocate a database
+  was unnecessary.

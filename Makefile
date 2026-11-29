@@ -1,6 +1,6 @@
 PY ?= python
 
-.PHONY: install data features train evaluate serve dashboard test lint format
+.PHONY: install data features train evaluate serve dashboard test lint format up down
 
 install:
 	$(PY) -m pip install -r requirements.txt
@@ -36,3 +36,9 @@ lint:
 format:
 	$(PY) -m ruff check --fix src tests
 	$(PY) -m black src tests
+
+up:          ## Phase 9: API + dashboard + MLflow UI in Docker (run `make data` once first)
+	docker compose up --build
+
+down:
+	docker compose down

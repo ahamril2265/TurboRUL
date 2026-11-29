@@ -1,0 +1,18 @@
+.git
+.github
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.ipynb_checkpoints
+
+# Large or regenerable: mounted at run time instead of baked into the image
+data
+mlflow
+mlruns
+notebooks
+
+# Only models/final is needed in the image
+models/*
+!models/final

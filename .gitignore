@@ -16,6 +16,7 @@ data/processed/*
 # Experiment tracking
 mlruns/
 mlartifacts/
+mlflow/
 
 # Models (keep only .gitkeep and an explicitly added small final model)
 models/*
@@ -28,4 +29,3 @@ Thumbs.db
 .vscode/
 .idea/
 .env
-mlflow.db

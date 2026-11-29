@@ -18,7 +18,7 @@ def setup_mlflow(tracking_dir: Path | None = None) -> None:
     Run metadata (params, metrics) lives in ``<tracking_dir>/mlflow.db``; artefact files live in
     ``<tracking_dir>/mlruns``. (MLflow's plain file store is in maintenance mode.)
     """
-    tracking_dir = tracking_dir or PROJECT_ROOT
+    tracking_dir = tracking_dir or PROJECT_ROOT / "mlflow"
     tracking_dir.mkdir(parents=True, exist_ok=True)
     mlflow.set_tracking_uri(f"sqlite:///{(tracking_dir / 'mlflow.db').as_posix()}")
     if mlflow.get_experiment_by_name(EXPERIMENT_NAME) is None:

@@ -198,3 +198,36 @@ Plain-English notes on the concepts used in each phase.
 - **Honest labelling:** the table's `true_rul (reference)` column comes from the NASA answer file
   and is marked as reference only; the SHAP figure was computed on the tuned model, and the page
   says so.
+
+## Phase 9 — Packaging, CI & Documentation
+
+- **Docker image vs container:** an image is a frozen filesystem (Python, libraries, our code and
+  the model); a container is a running process started from it. The same image runs identically on
+  any machine, which removes "works on my laptop".
+- **Layer caching:** each Dockerfile step is a cached layer. We copy `requirements-serve.txt` and
+  install dependencies *before* copying the source, so editing code does not reinstall libraries.
+- **Small serving image:** the API and dashboard need XGBoost, pandas, scikit-learn, FastAPI and
+  Streamlit, not PyTorch/SHAP/Optuna/MLflow (those are for training). That is why there are two
+  pinned requirement sets: `requirements.txt` (everything) and `requirements-serve.txt` (image).
+  PyTorch alone would add several hundred MB.
+- **Compose:** declares several containers and how they connect. Services reach each other by
+  name (`http://api:8000`), `depends_on` + a healthcheck makes the dashboard wait until the API
+  answers `/health`, and bind mounts (`./data`, `./mlflow`) inject files that are too big or too
+  changeable to bake into the image.
+- **Training is not a service:** training is a batch job on a developer machine; only the small
+  result (`models/final`) is deployed. Mixing the two makes images large and deployments slow.
+- **Run as non-root:** the container user is unprivileged so a bug in the app cannot modify the
+  system inside the container.
+- **Continuous integration:** on every push GitHub Actions starts a clean machine, installs the
+  pinned dependencies, and runs lint (ruff), format check (black) and the tests. Because the
+  machine is clean, it catches "works only because of a file on my disk". Tests that need data
+  files skip themselves when the files are absent, instead of failing.
+- **MLflow in a container:** the UI reads the SQLite database and artefact folder created by local
+  training. Runs, parameters, metrics and curves are visible; artefact *files* are stored with the
+  host's absolute paths and open only from the host.
+- **Check the size of what you built:** the first image was 2.36 GB. Looking at `docker history`
+  (size per layer) and `du` inside the image showed that on Linux the default XGBoost package
+  pulls in ~400 MB of NVIDIA GPU libraries. Using the CPU-only build (`xgboost-cpu`) cut the image
+  to 1.24 GB. "Slim base image" does not make an image small if the dependencies are not.
+- **Environment markers:** a line like `xgboost-cpu==3.2.0; sys_platform == "linux"` lets one
+  requirements file install different (equivalent) packages per operating system.
