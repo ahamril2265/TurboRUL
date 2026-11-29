@@ -73,3 +73,31 @@ Plain-English notes on the concepts used in each phase.
   number. We must not tune on the test set.
 - **MLflow:** records the parameters, metrics and files of each run so experiments stay comparable
   and reproducible instead of living in notebook memory.
+
+## Phase 4 — Feature Engineering + XGBoost
+
+- **Gradient boosting (intuition):** build many small decision trees one after another. Each new
+  tree is trained to fix the mistakes (residuals) the trees so far still make, and its output is
+  added with a small weight (the learning rate). Many weak trees together form a strong model.
+- **Rolling features:** one sensor reading is noisy and says little about *where on the degradation
+  curve* the engine is. Over the last 5/10/20 cycles we compute the mean (denoised level), std
+  (instability), min/max (extremes) and slope (is it drifting up/down, how fast). The slope is the
+  least-squares trend inside the window. `cycle` (engine age) is added too.
+- **No look-ahead:** the feature at cycle k may only use cycles <= k. Otherwise the model sees the
+  future at training time but not in deployment. A unit test changes future rows and checks that
+  past features do not change. Windows also never cross engines.
+- **Overfitting and early stopping:** more trees always lower the training error, but at some point
+  the error on unseen engines stops improving and then rises (the model memorises noise). Early
+  stopping watches the held-out engines and stops when there has been no improvement for N trees.
+  Caveat: since validation chooses the stopping point, validation scores are slightly optimistic;
+  the untouched test set is the honest number.
+- **Cross-validation with groups:** Optuna scores each hyper-parameter set with 5-fold
+  `GroupKFold` where every fold holds out *whole engines* (same leakage reason as Phase 2). The
+  average held-out RMSE is the objective; averaging over 5 splits is less noisy than one split.
+  Hyper-parameters are tuned on training engines only; the validation engines are not used for
+  tuning and the test set is never used.
+- **Reading SHAP:** SHAP assigns each feature a contribution to one prediction (positive pushes the
+  predicted RUL up, negative pushes it down) so contributions add up to prediction − baseline.
+  Bar plot = average |contribution| (global importance). Beeswarm = each dot is one row; colour is
+  the feature value (red = high), position is its push on the prediction. Waterfall = the
+  breakdown for a single engine.

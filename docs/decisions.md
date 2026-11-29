@@ -100,3 +100,33 @@ Format: one entry per non-trivial choice.
   revisited in Phase 6.
 - Observation: baseline Test RMSE (raw / capped y) are 43.1 / 42.0 (mean), 21.9 / 20.8 (linear),
   17.9 / 16.8 (RF), see `reports/results.md`. No fitting was done on test data.
+
+## D-11: Rolling features - windows 5/10/20, stats mean/std/min/max/slope, plus `cycle`
+- Phase: 4
+- Decision: 14 scaled sensors x 3 windows x 5 statistics + 14 raw sensors + `cycle` = 225 features,
+  computed per engine over past cycles only (inclusive of the current one). Early cycles use the
+  available partial history (min_periods=1; std and slope are 0 with a single sample).
+- Alternatives considered: fixed windows only (drop first 19 cycles); raw sensors only; longer
+  windows (30+); polyfit slope (slow).
+- Why: Spec. Keeping early rows avoids throwing away training data, and test engines (min 31
+  cycles) always have full windows at the evaluated last cycle. Slope is computed from rolling sums
+  (exact closed form, verified by a test on a linear signal). No look-ahead is enforced by a test.
+- Observation: SHAP shows `cycle` as the strongest feature (mean |SHAP| 8.4) followed by 5- and
+  10-cycle sensor means, then 20-cycle slopes.
+
+## D-12: XGBoost training and tuning protocol
+- Phase: 4
+- Decision: `xgb_default` = lr 0.05, depth 6, subsample/colsample 0.8, up to 2000 trees with early
+  stopping (50 rounds) on the 20 validation engines. `xgb_tuned` = Optuna TPE (seed 42), 30
+  trials, 5-fold GroupKFold by engine on the 80 training engines (objective: mean held-out RMSE),
+  search space depth 3-9, lr 0.01-0.2 (log), trees 100-800, subsample 0.6-1, colsample 0.3-1.
+  Best: depth 4, lr 0.0165, 700 trees, subsample 0.647, colsample 0.653 (CV RMSE 14.69); the
+  final refit used early stopping on val and stopped at 471 trees.
+- Alternatives considered: tuning on the validation split; more trials; GPU.
+- Why: Tuning only on training engines keeps validation and test out of model selection (apart from
+  the early-stopping point on validation).
+- Observation (honest): tuned beat default on validation (RMSE 12.85 vs 13.01) but is slightly worse
+  on the test set (15.94 vs 15.32 RMSE; NASA 417.6 vs 394.3). With only 100 test engines this gap is
+  within noise, so tuning gave no reliable gain. Both clearly beat the best baseline (RF: 17.86).
+  The models are saved as `models/xgb_FD001.json` (the tuned one); the choice of final model is
+  deferred to Phase 6, not made by peeking at the test set.

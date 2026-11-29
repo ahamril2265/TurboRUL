@@ -31,5 +31,27 @@
     "test_nasa_score": 901.112,
     "test_nasa_score_mean": 9.011,
     "test_rmse_capped": 16.843
+  },
+  "xgb_default": {
+    "val_rmse": 13.01,
+    "val_mae": 8.913,
+    "val_nasa_score": 12153.309,
+    "val_nasa_score_mean": 2.986,
+    "test_rmse": 15.321,
+    "test_mae": 11.159,
+    "test_nasa_score": 394.349,
+    "test_nasa_score_mean": 3.943,
+    "test_rmse_capped": 14.084
+  },
+  "xgb_tuned": {
+    "val_rmse": 12.851,
+    "val_mae": 9.001,
+    "val_nasa_score": 11303.839,
+    "val_nasa_score_mean": 2.777,
+    "test_rmse": 15.937,
+    "test_mae": 11.666,
+    "test_nasa_score": 417.557,
+    "test_nasa_score_mean": 4.176,
+    "test_rmse_capped": 14.643
   }
 }
