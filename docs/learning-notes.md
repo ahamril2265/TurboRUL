@@ -1,0 +1,38 @@
+# Learning Notes
+
+Plain-English notes on the concepts used in each phase.
+
+## Phase 0 — Project Setup
+
+- **Virtual environment:** an isolated Python install for this project, so package versions
+  here never clash with other projects.
+- **Pinned dependencies:** `requirements.txt` lists exact versions so the project gives the same
+  results on another machine or in CI (reproducibility).
+- **Config file + pydantic:** all tunable numbers (RUL cap, window size, seed, validation share)
+  live in `configs/config.yaml`, not scattered through code. pydantic validates them on load, so a
+  bad value fails immediately.
+- **Random seed:** ML training uses randomness (weight init, shuffling). Fixing the seed makes a
+  run repeatable.
+- **`src/` layout + editable install:** `pip install -e .` makes `import turborul` work from
+  anywhere, and tests import the package the same way users will.
+
+## Phase 1 — Data Ingestion & EDA
+
+- **Time series:** a sequence of measurements ordered in time. Here each engine has one row per
+  *cycle* (one flight) with 3 operating settings and 21 sensor readings.
+- **Run-to-failure:** in the training set every engine is observed from healthy until it fails, so
+  the last cycle *is* the failure point and RUL at any earlier cycle = last cycle − current cycle.
+  The test set is cut off before failure; `RUL_FD001.txt` gives the true remaining life at the cut.
+- **What the sensors are (high level):** temperatures, pressures, fan/core speeds, fuel-flow ratios
+  and bleed enthalpy measured at stations along the engine (fan, compressor, combustor, turbine).
+  As the high-pressure compressor degrades, several of these drift in a consistent direction.
+- **Constant features carry no information:** a column with the same value in every row cannot
+  help distinguish healthy from worn engines. It only adds noise/dimensions, and can break scalers
+  (division by zero std). Drop it.
+- **Beware relative spread:** s2, s8, s13 vary by a tiny fraction of their mean but still follow a
+  clear degradation curve. "Small number" does not mean "no signal"; judge by distinct values and
+  by the relationship to time-to-failure.
+- **Leakage note (for later):** time-to-failure was used here only for *looking* at the data. Never
+  use it (or test data) to choose scalers/features that are then fit on the wrong split.
+- **Rows are not independent:** consecutive cycles of one engine are strongly correlated, so later
+  splits must be by engine ID, not by random row.

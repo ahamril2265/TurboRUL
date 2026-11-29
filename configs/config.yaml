@@ -1,0 +1,13 @@
+paths:
+  raw_dir: data/raw
+  interim_dir: data/interim
+  processed_dir: data/processed
+  models_dir: models
+  reports_dir: reports
+
+dataset: FD001
+
+rul_cap: 125        # piecewise-linear RUL: early life is clipped to this value
+window_size: 30     # cycles per sliding window (LSTM)
+random_seed: 42
+val_fraction: 0.2   # fraction of ENGINES (not rows) held out for validation

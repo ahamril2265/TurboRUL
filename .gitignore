@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Data (large / re-downloadable); keep folder placeholders
+data/raw/*
+data/interim/*
+data/processed/*
+!data/*/.gitkeep
+
+# Experiment tracking
+mlruns/
+mlartifacts/
+
+# Models (keep only .gitkeep and an explicitly added small final model)
+models/*
+!models/.gitkeep
+!models/final/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.env
