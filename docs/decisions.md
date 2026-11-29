@@ -74,3 +74,29 @@ Format: one entry per non-trivial choice.
 - Why: 11 of 100 test engines have a true RUL above 125 (max 145). A model trained on capped
   labels cannot predict >125, so it will carry an irreducible error on those engines. Having both
   columns lets Phase 6 report the effect honestly.
+
+## D-9: MLflow backend = local SQLite (`mlflow.db`) + `mlruns/` artefacts
+- Phase: 3
+- Decision: Tracking URI `sqlite:///mlflow.db` in the project root, artefacts in `mlruns/`; both
+  gitignored. Logging goes through `turborul.tracking.log_run`.
+- Alternatives considered: plain file store (`./mlruns`, what the spec said); an MLflow server.
+- Why: With the pinned MLflow 3.18, the plain file store raises an exception unless the opt-out
+  `MLFLOW_ALLOW_FILE_STORE=true` is set (it is in maintenance mode; verified by running it).
+  SQLite is still fully local with no server, and the same DB works with `mlflow ui` and the
+  docker-compose MLflow service in Phase 9.
+
+## D-10: Evaluation protocol for baselines
+- Phase: 3
+- Decision: Models train on every cycle of the 80 training engines (target: capped RUL). Validation
+  = all cycles of 20 val engines vs capped RUL (report RMSE, MAE, mean NASA score per row). Test =
+  last cycle of each of 100 test engines vs raw true RUL (RMSE, MAE, total NASA score), plus RMSE vs
+  capped true RUL. Predictions are clipped to >= 0.
+- Alternatives considered: training only on last-cycle rows (just 80 samples, far too few);
+  scoring validation at randomly chosen cut points (closer to test, more machinery).
+- Why: The spec's "last-cycle sensor values" refers to the input at prediction time (the single
+  current row). Total NASA score depends on the number of samples, so validation uses the per-row
+  mean and only the 100-engine test total is comparable to published numbers. Validation at
+  every cycle includes many easy early-life rows, so it is not a perfect proxy for test; to be
+  revisited in Phase 6.
+- Observation: baseline Test RMSE (raw / capped y) are 43.1 / 42.0 (mean), 21.9 / 20.8 (linear),
+  17.9 / 16.8 (RF), see `reports/results.md`. No fitting was done on test data.

@@ -1,0 +1,35 @@
+{
+  "baseline_mean": {
+    "val_rmse": 41.721,
+    "val_mae": 36.93,
+    "val_nasa_score": 1285855.81,
+    "val_nasa_score_mean": 315.935,
+    "test_rmse": 43.101,
+    "test_mae": 35.9,
+    "test_nasa_score": 34053.005,
+    "test_nasa_score_mean": 340.53,
+    "test_rmse_capped": 41.98
+  },
+  "baseline_linear": {
+    "val_rmse": 20.228,
+    "val_mae": 16.214,
+    "val_nasa_score": 28521.562,
+    "val_nasa_score_mean": 7.008,
+    "test_rmse": 21.859,
+    "test_mae": 17.589,
+    "test_nasa_score": 1299.099,
+    "test_nasa_score_mean": 12.991,
+    "test_rmse_capped": 20.776
+  },
+  "baseline_rf": {
+    "val_rmse": 17.009,
+    "val_mae": 12.316,
+    "val_nasa_score": 31414.158,
+    "val_nasa_score_mean": 7.718,
+    "test_rmse": 17.863,
+    "test_mae": 12.791,
+    "test_nasa_score": 901.112,
+    "test_nasa_score_mean": 9.011,
+    "test_rmse_capped": 16.843
+  }
+}

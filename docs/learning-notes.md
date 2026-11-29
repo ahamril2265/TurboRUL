@@ -54,3 +54,22 @@ Plain-English notes on the concepts used in each phase.
   `GroupShuffleSplit` on `unit_id` holds out whole engines (20 of 100).
 - **Test cut-off rows:** the model is scored on one row per test engine (its last cycle). The full
   test trajectories are saved too, because the LSTM (Phase 5) needs the preceding window.
+
+## Phase 3 — Metrics, Baselines & Experiment Tracking
+
+- **Why baselines matter:** a number like "RMSE 18" means nothing alone. Baselines give the
+  reference points: the mean predictor is the floor ("know nothing"), linear regression shows how
+  much a simple model gets, and a random forest shows what a generic non-linear model gets. Every
+  later model (XGBoost, LSTM) must beat these to justify its complexity.
+- **RMSE vs MAE:** both are in cycles. MAE is the average miss. RMSE squares errors first, so a few
+  big misses raise it a lot. If RMSE is much larger than MAE, errors are uneven (some engines are
+  badly wrong). Here RF has RMSE 17.9 vs MAE 12.8, so a few engines drive the error.
+- **NASA score (asymmetric):** d = predicted − true. Late predictions (d > 0) use exp(d/10) and early
+  ones exp(−d/13), so being 10 cycles late costs more than 10 early. A late call can mean an engine
+  fails before maintenance; an early call only wastes remaining life. The total is a *sum* over
+  engines, so it is dominated by a few large late errors and grows with the number of engines.
+- **Two evaluation sets:** validation (20 held-out training engines, every cycle, capped RUL) is for
+  model selection. The official test set (last cycle of 100 engines) is for the final headline
+  number. We must not tune on the test set.
+- **MLflow:** records the parameters, metrics and files of each run so experiments stay comparable
+  and reproducible instead of living in notebook memory.
