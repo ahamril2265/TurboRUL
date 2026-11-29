@@ -126,9 +126,10 @@ Format: one entry per non-trivial choice.
 - Why: Tuning only on training engines keeps validation and test out of model selection (apart from
   the early-stopping point on validation).
 - Observation (honest): tuned beat default on validation (RMSE 12.85 vs 13.01) but is slightly worse
-  on the test set (15.94 vs 15.32 RMSE; NASA 417.6 vs 394.3). With only 100 test engines this gap is
-  within noise, so tuning gave no reliable gain. Both clearly beat the best baseline (RF: 17.86).
-  The models are saved as `models/xgb_FD001.json` (the tuned one); the choice of final model is
+  on the test set (15.94 vs 15.32 RMSE; NASA 417.6 vs 394.3). A paired bootstrap (D-24) puts the
+  difference at -0.61 [-1.17, -0.02] in favour of the default, so tuning gave no gain and, if
+  anything, a small loss on test. Both clearly beat the best baseline (RF: 17.86). The tuned model
+  is saved as `models/xgb_tuned_FD001.json` (renamed in Phase 6); the choice of final model is
   deferred to Phase 6, not made by peeking at the test set.
 
 ## D-13: Window size 30, stride 1, edge padding at the start
@@ -166,9 +167,10 @@ Format: one entry per non-trivial choice.
 - Results (test RMSE / NASA): seed 42 15.07 / 421, seed 43 14.36 / 331, seed 44 14.82 / 376;
   mean 14.75 +/- 0.29 RMSE and 376 +/- 37 NASA. For comparison xgb_default is 15.32 / 394 and
   xgb_tuned 15.94 / 418 (single fit each). The LSTM is better on validation (11.5 vs 12.9 RMSE)
-  and about 0.6 RMSE better on test on average, but XGBoost's single result is within the LSTM's
-  seed-to-seed range plus test noise, so the models are close; Phase 6 should look at where each
-  one fails rather than declare a winner.
+  and about 0.6 RMSE better on test on average (XGBoost's 15.32 is slightly above all three LSTM
+  seeds, which range 14.36-15.07), but that gap is small relative to the uncertainty from having
+  only 100 test engines (see D-24: the bootstrap interval for the difference contains zero), so the
+  models are close; Phase 6 should look at where each one fails rather than declare a winner.
 
 ## D-16: Final model = `xgb_default` (XGBoost, default hyper-parameters, 112 trees)
 - Phase: 6
@@ -179,9 +181,9 @@ Format: one entry per non-trivial choice.
 - Why: (1) Accuracy is essentially a tie. All six saved models were re-evaluated and match their
   training logs exactly. LSTM: val RMSE 11.52, test 15.07 (3-seed mean 14.75 +/- 0.29); XGBoost
   default: val 13.01, test 15.32. The LSTM is a little better on average (about 0.6 RMSE on test,
-  1.5 on validation), but with 100 test engines, errors correlated at 0.85 between the two models,
-  and XGBoost's test RMSE inside the LSTM's seed-to-seed spread plus sampling noise, that is not a
-  reliable advantage. (2) NASA score (test): xgb_default 394 vs LSTM 421 (seed 42) / 376 (3-seed
+  1.5 on validation), but with 100 test engines that is not a demonstrable advantage: the errors of
+  the two models are correlated at 0.85, and a paired bootstrap of the test difference (D-24) gives
+  +0.26 RMSE with a 95% interval of [-1.6, +2.2], which contains zero. (2) NASA score (test): xgb_default 394 vs LSTM 421 (seed 42) / 376 (3-seed
   mean) - a tie again. The LSTM's score comes more from late predictions (324 vs 224 of the total
   for seed 42; 59 vs 55 late engines), which is the riskier direction. (3) Explainability: SHAP
   gives exact per-prediction explanations for trees (used in the dashboard); nothing comparable is
@@ -324,3 +326,25 @@ Format: one entry per non-trivial choice.
 - Why: A single self-contained folder can be mounted into the MLflow container without exposing
   the rest of the repository, and re-running ~10 minutes of training only to relocate a database
   was unnecessary.
+
+## D-24: How certain are the model comparisons? (paired bootstrap) - and a correction
+- Phase: 10
+- Decision: Quantify test-set uncertainty with a paired bootstrap over the 100 test engines
+  (10,000 resamples with replacement, the same resample for every model; section 6 of
+  `notebooks/02_error_analysis.ipynb`). LSTM here = seed 42 (the only LSTM whose predictions are
+  saved).
+- Results (test RMSE): each model's own 95% interval is wide: xgb_default 15.32 [12.6, 18.1],
+  xgb_tuned 15.94 [13.2, 18.7], lstm 15.07 [12.6, 17.4]. Differences: xgb_default - lstm = +0.26
+  [-1.60, +2.17] (P(xgb better) 0.40); xgb_default - xgb_tuned = -0.61 [-1.17, -0.02] (P(default
+  better) 0.98); xgb_tuned - lstm = +0.87 [-1.05, +2.89].
+- Conclusions: (1) XGBoost vs LSTM cannot be separated on this test set, which supports choosing
+  on explainability, serving cost and simplicity (D-16) rather than on test RMSE. (2) Tuning did
+  not help and may have slightly hurt on test; the default stays.
+- Correction of earlier text: D-12, D-15, D-16 and the README first said the gaps were "within
+  noise" and that XGBoost's test RMSE was "inside the LSTM's seed-to-seed spread". The second
+  statement was wrong (XGBoost's 15.32 is above all three LSTM seeds, 14.36-15.07), and the first
+  was too generous for default vs tuned, whose bootstrap interval barely excludes zero. Those
+  passages were rewritten to match the numbers above.
+- Limits: the bootstrap only captures test-set sampling noise, not model-training randomness
+  (XGBoost seeds were not varied), and the LSTM comparison uses one seed. Repeated engine-grouped
+  cross-validation over all 100 labelled training engines would give a tighter comparison; not done.

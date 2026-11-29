@@ -147,7 +147,9 @@ Plain-English notes on the concepts used in each phase.
   0.85), the cause is mostly in the data (engines whose sensors look healthier or worse than their
   real remaining life), not in the choice of model. That limits what another model type can gain.
 - **Model selection discipline:** the final model is chosen with reasons that do not rely on
-  squeezing the last bit of test RMSE. With 100 test engines, differences of < 1 RMSE are noise.
+  squeezing the last bit of test RMSE. With 100 test engines a single RMSE is uncertain by about
+  +-2.7 cycles; a paired bootstrap (resample engines, compare the models on the same resample)
+  shows whether a difference between two models is real or could be luck.
 
 ## Phase 7 — Inference API (FastAPI)
 

@@ -57,11 +57,14 @@ Validation = 20 held-out training engines, all cycles. Full table:
 
 **Reading the table honestly**
 
-- XGBoost and the LSTM are close. With 100 test engines and errors correlated at 0.85 between the
-  two, a gap below about 1 RMSE is not a reliable difference. Tuning XGBoost did not help on the
-  test set.
-- I deployed XGBoost because it is as accurate within noise, explainable with SHAP, a single
-  1.1 MB file, and needs no PyTorch in the serving image (decision D-16).
+- XGBoost and the LSTM cannot be told apart on this test set. A paired bootstrap over the 100 test
+  engines gives XGBoost minus LSTM = +0.26 RMSE with a 95% interval of [-1.6, +2.2], which contains
+  zero (each model's own RMSE has an interval of roughly 12.6 to 18). The LSTM's 3-seed mean is
+  nominally 0.6 better, but its seed spread (±0.29) is small next to that test-set uncertainty.
+- Optuna tuning did not help: the tuned model is better on validation but, if anything, slightly
+  worse on test (default minus tuned = -0.61, interval [-1.17, -0.02]).
+- I deployed XGBoost because it is as accurate as far as the data can show, explainable with SHAP,
+  a single 1.1 MB file, and needs no PyTorch in the serving image (decisions D-16 and D-24).
 - Error is smallest near failure (RMSE 7.5 for engines with ≤ 30 cycles left, 3.4 for the LSTM)
   and largest mid-life (about 22-26 RMSE for 61-90 cycles left). Engines with a true RUL above
   the 125 cap carry an unavoidable error. Details: D-17.
@@ -159,7 +162,8 @@ models/final/  the deployed model bundle (model + scaler + metadata)
   by remaining life showed that the part that matters for maintenance (the last ~30 cycles) is
   already accurate, while mid-life is not.
 - **Be suspicious of a "better" result on 100 samples.** Optuna improved validation and CV but not
-  test; the LSTM's advantage is within seed noise plus test-set noise. Reporting mean ± std over
+  test; the LSTM's nominal advantage is far smaller than the test-set uncertainty (the bootstrap
+  interval includes zero). Reporting mean ± std over
   seeds and refusing to pick a model on the test ranking was the honest approach.
 - **Serving is its own engineering problem.** Training/serving skew needs a test (API output must
   equal offline output on real engines), and a 87 ms feature computation, fine in training, made
@@ -188,4 +192,4 @@ distributions; a hosted demo.
 [Decisions log](docs/decisions.md) ·
 [Learning notes](docs/learning-notes.md) ·
 [Architecture](docs/architecture.md) ·
-[Interview prep](docs/interview-prep.md) (Phase 10)
+[Interview prep](docs/interview-prep.md)
