@@ -6,20 +6,22 @@ install:
 	$(PY) -m pip install -r requirements.txt
 	$(PY) -m pip install -e .
 
-data:        ## Phase 1: parse raw NASA files to parquet
-	@echo "TODO (Phase 1): python -m turborul.data.load"
+data:        ## Phase 1: download (if needed) and parse raw NASA files to parquet
+	$(PY) -m turborul.data.load
 
-features:    ## Phase 2/4: build features and windows
-	@echo "TODO (Phase 2/4)"
+features:    ## Phase 2: label, split by engine, scale -> data/processed
+	$(PY) -m turborul.pipelines.preprocess
 
-train:       ## Phase 3-5: python -m turborul.pipelines.train --model xgb
-	@echo "TODO (Phase 3-5)"
+train:       ## Phase 3-5: baselines, XGBoost (with Optuna) and LSTM
+	$(PY) -m turborul.pipelines.train --model baselines
+	$(PY) -m turborul.pipelines.train --model xgb
+	$(PY) -m turborul.pipelines.train --model lstm
 
-evaluate:    ## Phase 6
-	@echo "TODO (Phase 6)"
+evaluate:    ## Phase 6: re-evaluate saved models, refresh reports/results.md, export final model
+	$(PY) -m turborul.pipelines.evaluate
 
-serve:       ## Phase 7: FastAPI
-	@echo "TODO (Phase 7)"
+serve:       ## Phase 7: FastAPI on http://localhost:8000 (docs at /docs)
+	$(PY) -m uvicorn turborul.api.main:app --host 127.0.0.1 --port 8000
 
 dashboard:   ## Phase 8: Streamlit
 	@echo "TODO (Phase 8)"

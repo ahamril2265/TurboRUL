@@ -13,3 +13,7 @@ random_seed: 42
 val_fraction: 0.2   # fraction of ENGINES (not rows) held out for validation
 
 final_model: xgb_default   # chosen in Phase 6 (see docs/decisions.md D-16); served by the API
+
+health:             # status thresholds used by the API (cycles of remaining life)
+  healthy_above: 80   # RUL > 80  -> healthy
+  critical_below: 30  # RUL < 30  -> critical; 30-80 -> warning

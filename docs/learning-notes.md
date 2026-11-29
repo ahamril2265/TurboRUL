@@ -148,3 +148,28 @@ Plain-English notes on the concepts used in each phase.
   real remaining life), not in the choice of model. That limits what another model type can gain.
 - **Model selection discipline:** the final model is chosen with reasons that do not rely on
   squeezing the last bit of test RMSE. With 100 test engines, differences of < 1 RMSE are noise.
+
+## Phase 7 — Inference API (FastAPI)
+
+- **Training vs serving:** a model in a notebook is not a product. Serving means a long-running
+  process that loads the model once and answers requests quickly with the *same* preprocessing as
+  training. The biggest serving bug in ML is training/serving skew: slightly different scaling or
+  features at prediction time. Here a test sends raw sensors from real test engines through the API
+  and checks that the result equals the offline pipeline's prediction.
+- **What the API must reproduce:** raw sensors -> the training scaler (loaded from disk, never
+  re-fit) -> rolling features (mean/std/min/max/slope over 5/10/20 cycles) -> XGBoost -> clip to
+  [0, 125]. Only the last 20 cycles can affect the features of the last cycle, so older rows are
+  dropped without changing the answer (tested).
+- **Input validation with pydantic:** bad input is rejected before the model sees it, with an
+  error that says where the problem is (e.g. the missing `s7` in reading 3). We require all 14
+  sensors, at least 20 *consecutive* cycles (the features assume consecutive cycles), finite
+  numbers, and unique ids in a batch. HTTP 422 = "your request is well-formed JSON but invalid".
+- **Load once, at startup:** FastAPI's lifespan hook loads the model a single time; each request
+  only does the cheap computation. If the files are missing the app refuses to start with a message
+  that tells you which command creates them.
+- **Health status:** RUL > 80 healthy, 30-80 warning, < 30 critical (thresholds live in
+  `config.yaml`, validated so critical < healthy). The edges belong to "warning".
+- **Dependency footprint:** the API imports XGBoost, pandas and scikit-learn only. A test asserts
+  PyTorch, SHAP and Optuna are not imported, which is what keeps the Docker image small (Phase 9).
+- **Auto-docs:** FastAPI generates an OpenAPI spec and an interactive page at `/docs` from the
+  pydantic schemas, so the documentation cannot drift from the code.

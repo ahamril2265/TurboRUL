@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 # src/turborul/config.py -> project root is three parents up.
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -27,6 +27,19 @@ class PathsConfig(BaseModel):
     reports_dir: Path = Path("reports")
 
 
+class HealthConfig(BaseModel):
+    """RUL thresholds (cycles) that map a prediction to a status."""
+
+    healthy_above: float = 80.0  # RUL > this  -> "healthy"
+    critical_below: float = 30.0  # RUL < this  -> "critical"; in between -> "warning"
+
+    @model_validator(mode="after")
+    def _ordered(self) -> HealthConfig:
+        if self.critical_below >= self.healthy_above:
+            raise ValueError("critical_below must be smaller than healthy_above")
+        return self
+
+
 class Config(BaseModel):
     """Top-level project configuration."""
 
@@ -37,6 +50,7 @@ class Config(BaseModel):
     random_seed: int = 42
     final_model: str = "xgb_default"  # artefact name under models/, served by the API
     val_fraction: float = Field(0.2, gt=0.0, lt=1.0, description="Share of engines held out")
+    health: HealthConfig = HealthConfig()
 
     def resolve(self, path: Path) -> Path:
         """Return ``path`` as an absolute path anchored at the project root."""

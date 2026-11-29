@@ -214,3 +214,31 @@ Format: one entry per non-trivial choice.
   already small for both models (LSTM 3.4 RMSE). Remaining error is mainly in mid-life, where more
   model complexity is unlikely to help much; better ideas are health-index features or different
   cap values per dataset (future work, not done).
+
+## D-18: API contract and input rules
+- Phase: 7
+- Decision: `POST /predict` takes `{unit_id?, readings: [{cycle, s2, s3, s4, s7, s8, s9, s11, s12,
+  s13, s14, s15, s17, s20, s21}, ...]}` with RAW (unscaled) values, oldest cycle first. Rules:
+  all 14 sensors required, other columns ignored, 20-2000 readings, cycles consecutive and
+  increasing, no NaN/inf. `POST /predict/batch` takes up to 100 such units (unique, required
+  `unit_id`). `GET /health` returns status + model version. Response: predicted RUL (2 decimals),
+  status, model version (`<model_name>-<metadata version>`), number of cycles received.
+- Alternatives considered: accepting already-scaled values; accepting gaps or unsorted cycles
+  (sorting/imputing server-side); returning a confidence interval.
+- Why: Clients should not need to know about our scaler, so the scaler lives inside the service.
+  The rolling features and the `cycle` input assume consecutive cycles as in training, and silently
+  repairing bad data would hide client bugs, so we reject it with a clear message. Prediction
+  intervals were not built (the model gives a point estimate only); this is a known limitation.
+- Verified: `tests/test_api.py` (15 tests) including a parity test on 4 real test engines, and a
+  live uvicorn run: engine 91 (true RUL 38) -> 28.46 "critical", same as the offline model.
+
+## D-19: Serving code layout and thresholds in config
+- Phase: 7
+- Decision: `FinalModel` (model + scaler + metadata, `predict_rul`) and `load_final` live in
+  `models/registry.py`; the app is created by `create_app(final_dir)` so tests can inject a tiny
+  synthetic model; health thresholds are `health.healthy_above: 80` and `health.critical_below: 30`
+  in `configs/config.yaml`. PyTorch is imported lazily in `load_lstm`.
+- Alternatives considered: global module-level model; hard-coded thresholds.
+- Why: The factory + lifespan pattern keeps tests fast and independent of trained files, and the
+  lazy torch import keeps the serving process light (checked by a test). Thresholds follow the spec
+  and are validated.
