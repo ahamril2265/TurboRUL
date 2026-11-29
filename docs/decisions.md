@@ -39,3 +39,38 @@ Format: one entry per non-trivial choice.
   "std = 0 or ≤ 10 distinct values". Note s9 and s14 are correlated at 0.96; both are kept for now
   and can be revisited in Phase 4 (feature importance). Evidence: `notebooks/01_eda.ipynb`,
   `reports/figures/eda_*.png`.
+
+## D-5: RUL cap = 125
+- Phase: 2
+- Decision: Training labels are `min(RUL, 125)` (value from `configs/config.yaml`).
+- Alternatives considered: no cap (raw linear RUL); other caps (e.g. 100, 130, 150).
+- Why: Phase 1 plots show sensors are flat early in life and bend only in roughly the last
+  100-150 cycles (`eda_sensor_trends.png`), and 125 is the standard value in the C-MAPSS
+  literature. Engine lifetimes are 128-362 cycles, so every engine still has a ramp. The cap is a
+  hyper-parameter; Phase 3/4 may compare 100/125/150 using validation engines.
+
+## D-6: Min-Max scaler (0-1), fit on training engines only
+- Phase: 2
+- Decision: `MinMaxScaler` fit on the 80 training engines, applied to val and test, saved to
+  `models/scaler_FD001.joblib`. No clipping of out-of-range values.
+- Alternatives considered: StandardScaler; scaling per engine; clipping val/test to [0, 1].
+- Why: Min-Max is the common choice for LSTM inputs on C-MAPSS and keeps all inputs on the same
+  range. Verified: 3 of 4,070 validation rows fall slightly outside [0, 1], which is expected
+  and harmless. Clipping would hide genuine out-of-range degradation.
+
+## D-7: Validation split by engine, 80/20, seed 42
+- Phase: 2
+- Decision: `GroupShuffleSplit` on `unit_id`, `val_fraction=0.2`, `random_state=42`
+  -> 80 train engines (16,561 rows), 20 val engines (4,070 rows), zero overlap (tested).
+- Alternatives considered: random row split; K-fold by engine (more robust, more costly).
+- Why: Rows within an engine are near-duplicates, so a row split leaks. A single grouped split
+  is enough for now; grouped K-fold can be added in Phase 4 tuning.
+
+## D-8: Test labels - keep raw and capped true RUL
+- Phase: 2
+- Decision: `test_last_FD001.parquet` stores both `true_rul` (raw) and `true_rul_capped`. Raw is
+  the primary evaluation target (it is what NASA's score is defined on).
+- Alternatives considered: capping the test labels only.
+- Why: 11 of 100 test engines have a true RUL above 125 (max 145). A model trained on capped
+  labels cannot predict >125, so it will carry an irreducible error on those engines. Having both
+  columns lets Phase 6 report the effect honestly.

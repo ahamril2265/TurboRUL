@@ -36,3 +36,21 @@ Plain-English notes on the concepts used in each phase.
   use it (or test data) to choose scalers/features that are then fit on the wrong split.
 - **Rows are not independent:** consecutive cycles of one engine are strongly correlated, so later
   splits must be by engine ID, not by random row.
+
+## Phase 2 — Labeling & Preprocessing
+
+- **RUL label:** for a training engine, RUL at a cycle = (engine's last cycle) − (this cycle). The
+  last row is 0. Test engines stop early; their true RUL at the cut-off comes from `RUL_FD001.txt`.
+- **Piecewise-linear cap (125):** an engine that is still healthy shows almost no sensor change, so
+  "300 cycles left" and "250 left" look identical to the model. Clipping the target at 125 means we
+  only ask for precision where the sensors carry information. The label then looks like a flat line
+  at 125 that turns into a straight ramp down to 0.
+- **Scaling (Min-Max):** sensors have very different units (e.g. ~1400 vs ~47). Rescaling each to
+  0–1 helps neural networks train; tree models don't need it but are unaffected.
+- **Leakage — scaler:** min/max must come from training engines only. Using validation/test rows
+  would let unseen data influence preprocessing. Unseen values outside 0–1 are normal.
+- **Leakage — split:** consecutive cycles of one engine are almost identical. A random *row* split
+  puts near-duplicates in train and validation, so the validation score is falsely optimistic.
+  `GroupShuffleSplit` on `unit_id` holds out whole engines (20 of 100).
+- **Test cut-off rows:** the model is scored on one row per test engine (its last cycle). The full
+  test trajectories are saved too, because the LSTM (Phase 5) needs the preceding window.
