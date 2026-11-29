@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 
 from turborul.config import Config
-from turborul.models.registry import save_xgb
+from turborul.models.registry import model_path, save_xgb
 from turborul.models.xgb_model import (
     DEFAULT_PARAMS,
     FEATURES,
@@ -34,6 +34,8 @@ def run_xgb(cfg: Config, n_trials: int = 30) -> None:
     # 1) Default hyper-parameters + early stopping on the validation engines.
     default = fit_with_early_stopping(cfg, data, **DEFAULT_PARAMS)
     m_def = evaluate(default, data, FEATURES)
+    models_dir = cfg.resolve(cfg.paths.models_dir)
+    save_xgb(default, model_path(models_dir, "xgb_default", cfg.dataset))
     update_results("xgb_default", m_def, cfg)
     results_md = reports / "results.md"
     default_params = {**base_params, **DEFAULT_PARAMS, "best_iteration": default.best_iteration}
@@ -51,8 +53,8 @@ def run_xgb(cfg: Config, n_trials: int = 30) -> None:
     tuned = fit_with_early_stopping(cfg, data, **best)
     m_tuned = evaluate(tuned, data, FEATURES)
     update_results("xgb_tuned", m_tuned, cfg)
-    model_path = cfg.resolve(cfg.paths.models_dir) / f"xgb_{cfg.dataset}.json"
-    save_xgb(tuned, model_path, {"params": best, "features": FEATURES, "cv_rmse": study.best_value})
+    tuned_path = model_path(models_dir, "xgb_tuned", cfg.dataset)
+    save_xgb(tuned, tuned_path, {"params": best, "features": FEATURES, "cv_rmse": study.best_value})
 
     # 4) SHAP explanations of the tuned model.
     figs = shap_plots(tuned, data, reports / "figures", cfg.random_seed)
@@ -61,7 +63,7 @@ def run_xgb(cfg: Config, n_trials: int = 30) -> None:
         "xgb_tuned",
         {**base_params, **best, "n_trials": n_trials, "best_iteration": tuned.best_iteration},
         {**m_tuned, "cv_rmse": study.best_value},
-        [results_md, trials_csv, model_path, *figs],
+        [results_md, trials_csv, tuned_path, *figs],
     )
     print("xgb_tuned  ", _fmt(m_tuned), "best_iter", tuned.best_iteration)
     (reports / "xgb_best_params.json").write_text(json.dumps(best, indent=2))

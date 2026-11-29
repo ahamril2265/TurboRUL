@@ -35,6 +35,7 @@ class Config(BaseModel):
     rul_cap: int = Field(125, gt=0, description="Upper clip for piecewise-linear RUL")
     window_size: int = Field(30, gt=1, description="Cycles per sliding window")
     random_seed: int = 42
+    final_model: str = "xgb_default"  # artefact name under models/, served by the API
     val_fraction: float = Field(0.2, gt=0.0, lt=1.0, description="Share of engines held out")
 
     def resolve(self, path: Path) -> Path:

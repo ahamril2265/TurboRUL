@@ -16,6 +16,7 @@ from turborul.config import Config, load_config
 from turborul.evaluation.metrics import all_metrics
 from turborul.features.selection import FEATURE_COLS
 from turborul.models.baselines import BASELINE_NAMES, build_baseline
+from turborul.models.registry import model_path, save_sklearn
 from turborul.tracking import log_run
 
 RESULT_COLS = [
@@ -88,6 +89,9 @@ def run_baseline(name: str, cfg: Config, data: dict[str, pd.DataFrame]) -> dict[
     model = build_baseline(name, cfg.random_seed)
     model.fit(data["train"][FEATURE_COLS], data["train"]["rul"])
     metrics = evaluate(model, data)
+    save_sklearn(
+        model, model_path(cfg.resolve(cfg.paths.models_dir), f"baseline_{name}", cfg.dataset)
+    )
     params = {"model": name, "rul_cap": cfg.rul_cap, "seed": cfg.random_seed,
               "n_features": len(FEATURE_COLS), "dataset": cfg.dataset}  # fmt: skip
     update_results(f"baseline_{name}", metrics, cfg)

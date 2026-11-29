@@ -18,6 +18,7 @@ from turborul.config import Config  # noqa: E402
 from turborul.features.selection import FEATURE_COLS  # noqa: E402
 from turborul.features.windows import last_windows, make_windows  # noqa: E402
 from turborul.models.lstm_model import predict, train_lstm  # noqa: E402
+from turborul.models.registry import model_path  # noqa: E402
 from turborul.pipelines.train import metrics_from_predictions, update_results  # noqa: E402
 from turborul.tracking import log_run  # noqa: E402
 
@@ -54,7 +55,7 @@ def run_lstm(cfg: Config) -> None:
     print(f"windows: train {X_tr.shape}, val {X_val.shape}, test {X_te.shape}")
 
     reports = cfg.resolve(cfg.paths.reports_dir)
-    ckpt = cfg.resolve(cfg.paths.models_dir) / f"lstm_{cfg.dataset}.pt"
+    ckpt = model_path(cfg.resolve(cfg.paths.models_dir), "lstm", cfg.dataset)
     per_seed: dict[int, dict[str, float]] = {}
     for i in range(N_SEEDS):
         seed = cfg.random_seed + i

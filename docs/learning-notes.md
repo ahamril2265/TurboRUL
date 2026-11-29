@@ -126,3 +126,25 @@ Plain-English notes on the concepts used in each phase.
 - **Variance across seeds:** weight initialisation and batch order are random, so one run can be
   lucky. We train 3 seeds and report mean and spread. Seeds fix a run's randomness; they do not
   make a single run representative.
+
+## Phase 6 — Evaluation & Error Analysis
+
+- **One evaluation path:** training scripts and `evaluate.py` call the same scoring function, and
+  `evaluate.py` re-loads every saved model from disk. It prints the difference to the numbers logged
+  during training (0.000 for all six models), which proves the saved artefacts really are the models
+  that were measured, and that reloading works - a prerequisite for serving them in an API.
+- **Aggregate numbers hide structure:** one RMSE per model says nothing about *where* it fails.
+  Slicing the error by true RUL, by early/late direction and by engine shows what to fix.
+- **Early vs late:** `d = predicted - true`. Early (d < 0) is conservative; late (d > 0) is the
+  dangerous side and is penalised more by the NASA score. A model can have a good RMSE yet a worse
+  NASA score if its errors lean late.
+- **Why error is largest for long remaining life:** early in life sensors barely move, so engines
+  with 90+ cycles left look alike. The RUL cap also makes it impossible to predict above 125, so an
+  engine with a true RUL of 145 carries an error of at least 20 cycles by construction.
+- **Trajectory plots:** predicting at every cycle shows how a prediction evolves. Good behaviour is
+  a flat line at the cap early on, then a steady decline that merges with the true line.
+- **Correlated errors:** if two different models make the same mistakes (here error correlation
+  0.85), the cause is mostly in the data (engines whose sensors look healthier or worse than their
+  real remaining life), not in the choice of model. That limits what another model type can gain.
+- **Model selection discipline:** the final model is chosen with reasons that do not rely on
+  squeezing the last bit of test RMSE. With 100 test engines, differences of < 1 RMSE are noise.

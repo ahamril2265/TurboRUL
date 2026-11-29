@@ -169,3 +169,48 @@ Format: one entry per non-trivial choice.
   and about 0.6 RMSE better on test on average, but XGBoost's single result is within the LSTM's
   seed-to-seed range plus test noise, so the models are close; Phase 6 should look at where each
   one fails rather than declare a winner.
+
+## D-16: Final model = `xgb_default` (XGBoost, default hyper-parameters, 112 trees)
+- Phase: 6
+- Decision: Serve XGBoost with the default parameters (lr 0.05, depth 6, subsample/colsample 0.8,
+  early stopping at 112 trees). It is exported to `models/final/` (model.json, scaler.joblib,
+  metadata.json) by `python -m turborul.pipelines.evaluate`; config key `final_model`.
+- Alternatives considered: `lstm` (seed 42 checkpoint, or best-of-3), `xgb_tuned`, the baselines.
+- Why: (1) Accuracy is essentially a tie. All six saved models were re-evaluated and match their
+  training logs exactly. LSTM: val RMSE 11.52, test 15.07 (3-seed mean 14.75 +/- 0.29); XGBoost
+  default: val 13.01, test 15.32. The LSTM is a little better on average (about 0.6 RMSE on test,
+  1.5 on validation), but with 100 test engines, errors correlated at 0.85 between the two models,
+  and XGBoost's test RMSE inside the LSTM's seed-to-seed spread plus sampling noise, that is not a
+  reliable advantage. (2) NASA score (test): xgb_default 394 vs LSTM 421 (seed 42) / 376 (3-seed
+  mean) - a tie again. The LSTM's score comes more from late predictions (324 vs 224 of the total
+  for seed 42; 59 vs 55 late engines), which is the riskier direction. (3) Explainability: SHAP
+  gives exact per-prediction explanations for trees (used in the dashboard); nothing comparable is
+  built for the LSTM. (4) Inference cost: one small file (1.1 MB), CPU in milliseconds, and the API
+  image needs no PyTorch (hundreds of MB lighter). It needs 20 cycles of history (LSTM: 30).
+  (5) `xgb_default` over `xgb_tuned`: validation RMSE differs by only 0.16 (12.85 vs 13.01), tuning
+  gave no reliable generalisation gain, and default is simpler (112 vs 471 trees, faster).
+- Honesty note: on the test set the default also ranks ahead of tuned (15.32 vs 15.94), so the test
+  numbers agree with this choice, but the rule used is validation tie + simplicity, not the test
+  ranking. A second reason to revisit later: where the LSTM is clearly better (engines near failure)
+  the safety value is real, see D-17.
+- What would change this decision: a clearly better LSTM after tuning, or deployment on multiple
+  operating conditions (Phase 11), where sequence models often gain more.
+
+## D-17: Error-analysis findings (test, last cycle; see `notebooks/02_error_analysis.ipynb`)
+- Phase: 6
+- Findings:
+  - **By true RUL (test RMSE, xgb_default / lstm):** 0-30 cycles: 7.5 / 3.4 (n=25); 31-60: 10.2 /
+    12.7 (n=14); 61-90: 22.2 / 25.9 (n=15); 91-125: 13.9 / 12.4 (n=35); >125: 24.2 / 20.6 (n=11).
+    Validation (all cycles) shows the same shape: error is lowest close to failure and highest in
+    the 31-90 range.
+  - **Cap effect:** 11 of 100 test engines have true RUL > 125; the models cannot exceed ~125, so
+    each carries at least 20+ cycles of structural error. This is a chosen trade-off from D-5, and
+    test RMSE vs capped truth (xgb_default 14.08, lstm 13.94) shows the size of the effect.
+  - **Early vs late:** xgb_default 45 early / 55 late (mean error -11.6 / +10.8); lstm 41 / 59
+    (-10.9 / +11.3). Worst late error about +38 (xgb) / +43 (lstm); worst early -55 (xgb) / -38 (lstm).
+  - **Shared failures:** error correlation between xgb_default and lstm is 0.85 and 19 engines are
+    off by more than 15 cycles for both. Worst engines are 45, 67, 79, 93, 27 (see notebook table).
+- Consequence: the part of the error that matters most for maintenance (the last ~30 cycles) is
+  already small for both models (LSTM 3.4 RMSE). Remaining error is mainly in mid-life, where more
+  model complexity is unlikely to help much; better ideas are health-index features or different
+  cap values per dataset (future work, not done).
