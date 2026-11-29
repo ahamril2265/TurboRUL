@@ -173,3 +173,28 @@ Plain-English notes on the concepts used in each phase.
   PyTorch, SHAP and Optuna are not imported, which is what keeps the Docker image small (Phase 9).
 - **Auto-docs:** FastAPI generates an OpenAPI spec and an interactive page at `/docs` from the
   pydantic schemas, so the documentation cannot drift from the code.
+
+## Phase 8 — Fleet Health Dashboard (Streamlit)
+
+- **Why the dashboard calls the API:** the dashboard and the model are separate programs. If the
+  dashboard loaded the model itself, any other client (a script, another system) would have to
+  copy that logic and could drift from it. Going through the API means one place that applies the
+  scaler and the features, and the dashboard is just a client like any other.
+- **Streamlit's execution model:** the script re-runs top to bottom on every click. Cheap steps
+  just re-run; expensive ones (reading data, 100 API predictions) are wrapped in `st.cache_data`
+  so they run once per distinct input. Cache keys include the model version, so a new model never
+  shows stale predictions.
+- **Keeping logic out of the UI file:** everything that is not drawing (the HTTP client, the fleet
+  table, the per-cycle trajectory, CSV parsing and its error messages) lives in `helpers.py` with
+  no Streamlit import, so it is unit-tested against the real API app without a browser.
+- **The trajectory view:** to draw "predicted RUL over time" the dashboard asks the API for the RUL
+  as it would have been at each past cycle, using only data up to that cycle. This is how a
+  monitoring system would have behaved in real time, and it shows how early the model notices
+  degradation. A prediction is possible only from cycle 20 on (the longest window).
+- **Latency matters once something calls the API many times:** the first version took ~87 ms per
+  prediction (pandas group-by rolling), so one trajectory (~200 predictions) took ~20 s. A direct
+  NumPy computation of only the last row's features is ~40x faster (~2 ms). A test proves it gives
+  the same numbers as the training-time feature code, which stays the reference implementation.
+- **Honest labelling:** the table's `true_rul (reference)` column comes from the NASA answer file
+  and is marked as reference only; the SHAP figure was computed on the tuned model, and the page
+  says so.

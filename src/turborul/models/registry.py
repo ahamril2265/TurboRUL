@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 from xgboost import XGBRegressor
 
-from turborul.features.tabular import add_rolling_features
+from turborul.features.tabular import last_row_features
 
 
 def save_xgb(model: XGBRegressor, path: Path, meta: dict | None = None) -> None:
@@ -88,11 +88,13 @@ class FinalModel:
         """
         if len(readings) < self.min_cycles:
             raise ValueError(f"need at least {self.min_cycles} cycles, got {len(readings)}")
-        df = readings.sort_values("cycle").tail(self.min_cycles).copy()
-        df["unit_id"] = 0
-        df[self.sensors] = self.scaler.transform(df[self.sensors])  # same scaling as training
-        feats = add_rolling_features(df, self.sensors, tuple(self.meta["rolling_windows"]))
-        pred = float(self.model.predict(feats.iloc[[-1]][self.meta["features"]])[0])
+        df = readings.sort_values("cycle").tail(self.min_cycles)
+        scaled = self.scaler.transform(df[self.sensors])  # same scaling as training
+        feats = last_row_features(
+            scaled, df["cycle"].to_numpy(), self.sensors, tuple(self.meta["rolling_windows"])
+        )
+        row = np.array([[feats[name] for name in self.meta["features"]]])
+        pred = float(self.model.predict(row)[0])
         return float(np.clip(pred, 0.0, self.meta["rul_cap"]))
 
 

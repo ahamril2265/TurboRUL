@@ -2,48 +2,19 @@ import json
 import subprocess
 import sys
 
-import joblib
 import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
-from sklearn.preprocessing import MinMaxScaler
-from xgboost import XGBRegressor
 
 from turborul.api.main import create_app, health_status
 from turborul.api.schemas import MIN_CYCLES, SensorReading
 from turborul.config import PROJECT_ROOT, HealthConfig, load_config
 from turborul.features.selection import FEATURE_COLS
-from turborul.features.tabular import WINDOWS, feature_names
+from turborul.features.tabular import feature_names
 from turborul.models.registry import load_final
 
 FEATURES = feature_names()
-
-
-@pytest.fixture(scope="module")
-def synthetic_dir(tmp_path_factory):
-    """A tiny but structurally real final-model bundle (random data), so tests need no big files."""
-    d = tmp_path_factory.mktemp("final")
-    rng = np.random.default_rng(0)
-    model = XGBRegressor(n_estimators=5, max_depth=3, random_state=0)
-    model.fit(
-        pd.DataFrame(rng.normal(size=(200, len(FEATURES))), columns=FEATURES),
-        rng.uniform(0, 125, 200),
-    )
-    model.save_model(d / "model.json")
-    scaler = MinMaxScaler().fit(pd.DataFrame(rng.uniform(0, 100, (50, 14)), columns=FEATURE_COLS))
-    joblib.dump(scaler, d / "scaler.joblib")
-    meta = {
-        "model_name": "test_model",
-        "version": "9.9.9",
-        "rul_cap": 125,
-        "sensors": FEATURE_COLS,
-        "rolling_windows": list(WINDOWS),
-        "min_cycles_required": max(WINDOWS),
-        "features": FEATURES,
-    }
-    (d / "metadata.json").write_text(json.dumps(meta))
-    return d
 
 
 @pytest.fixture(scope="module")
@@ -68,6 +39,14 @@ def test_health(client):
         "model_version": "test_model-9.9.9",
         "model_name": "test_model",
     }
+
+
+def test_model_info(client):
+    body = client.get("/model").json()
+    assert body["model_version"] == "test_model-9.9.9" and body["rul_cap"] == 125
+    assert body["sensors"] == FEATURE_COLS and body["min_cycles_required"] == MIN_CYCLES
+    assert body["thresholds"] == {"healthy_above": 80.0, "critical_below": 30.0}
+    assert body["n_features"] == len(FEATURES)
 
 
 def test_predict_ok(client):

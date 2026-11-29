@@ -242,3 +242,35 @@ Format: one entry per non-trivial choice.
 - Why: The factory + lifespan pattern keeps tests fast and independent of trained files, and the
   lazy torch import keeps the serving process light (checked by a test). Thresholds follow the spec
   and are validated.
+
+## D-20: Dashboard architecture - API-only predictions, pages via sidebar
+- Phase: 8
+- Decision: `dashboard/app.py` (Streamlit) gets all predictions and model metadata from the API
+  (`/health`, `/model`, `/predict`, `/predict/batch`); a new `GET /model` endpoint exposes the
+  deployed model's name/version, input sensors, test metrics and status thresholds. Views are a
+  sidebar radio (only the chosen view runs): Fleet overview, Engine drill-down, Model info, Upload.
+  Logic lives in `dashboard/helpers.py` (tested in `tests/test_dashboard.py`, 10 tests, against the
+  real FastAPI app through an injected HTTP client). Static artefacts (results table, SHAP image,
+  raw test data for display) are read from files; the API URL comes from `TURBORUL_API_URL`
+  (default http://127.0.0.1:8000).
+- Alternatives considered: loading the model inside Streamlit (simpler, but breaks the "API is the
+  single source of truth" rule in the spec); one long scrolling page; a database for predictions.
+- Why: Follows the spec ("calls the API, not the model directly"), avoids training/serving skew,
+  and makes the dashboard testable. The fleet view sends only each engine's last 20 cycles (all
+  the model can use; tested equal to sending the full history).
+- Verified: ran the real API + `streamlit run` and exercised all four views in a browser: fleet
+  table (100 engines: 17 critical / 26 warning / 57 healthy, sorted by predicted RUL), drill-down
+  for engines 81 and 34 (predicted vs true RUL curve, thresholds, sensor trends), model info
+  (metrics, comparison table, SHAP bar chart), and upload (first 22 cycles of engine 91 -> 117.2
+  cycles, healthy). The "bad file" messages are covered by unit tests, not exercised in the browser.
+
+## D-21: Fast last-row feature computation for serving
+- Phase: 8
+- Decision: `FinalModel.predict_rul` computes the last row's features with NumPy
+  (`features/tabular.last_row_features`) instead of calling `add_rolling_features`
+  (pandas group-by rolling, still the reference used for training and evaluation).
+- Alternatives considered: caching; batching in pandas; leaving it (87 ms/prediction).
+- Why: The drill-down makes ~200 predictions per engine; at 87 ms that was ~20 s of waiting.
+  Measured after the change: ~2.2 ms per prediction. Correctness: `test_fast_last_row_features_
+  match_reference` compares all 225 features to the reference (rtol 1e-9), and the existing parity
+  test still checks API output against the offline evaluation on 4 real engines.

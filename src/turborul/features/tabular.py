@@ -9,6 +9,7 @@ cross engines (we group by ``unit_id``). Early cycles use whatever history exist
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from turborul.features.selection import FEATURE_COLS
@@ -65,3 +66,35 @@ def add_rolling_features(
             numer = n[w] * ty_sum - t_sum[w] * y_sum
             new_cols[f"{s}_slope{w}"] = (numer / denom.where(denom != 0)).fillna(0.0)
     return pd.concat([out, pd.DataFrame(new_cols)], axis=1)
+
+
+def last_row_features(
+    values: np.ndarray,
+    cycles: np.ndarray,
+    sensors: list[str] = FEATURE_COLS,
+    windows: tuple[int, ...] = WINDOWS,
+) -> dict[str, float]:
+    """Features of the LAST cycle only, computed directly with NumPy (fast path for serving).
+
+    ``values``: (n_cycles, n_sensors) already-scaled readings of ONE engine, oldest first, with
+    n_cycles >= max(windows); ``cycles``: matching cycle numbers. Must give the same numbers as
+    :func:`add_rolling_features` (a test checks this) - that function is the reference used in
+    training; this one avoids its pandas group-by overhead (~90 ms per engine vs ~1 ms).
+    """
+    feats: dict[str, float] = {s: float(v) for s, v in zip(sensors, values[-1], strict=True)}
+    feats["cycle"] = float(cycles[-1])
+    for w in windows:
+        seg, t = values[-w:], cycles[-w:].astype("float64")
+        tc = t - t.mean()
+        mean = seg.mean(axis=0)
+        stats = {
+            "mean": mean,
+            "std": seg.std(axis=0, ddof=1),
+            "min": seg.min(axis=0),
+            "max": seg.max(axis=0),
+            "slope": (tc[:, None] * (seg - mean)).sum(axis=0) / (tc**2).sum(),
+        }
+        for st, arr in stats.items():
+            for s, v in zip(sensors, arr, strict=True):
+                feats[f"{s}_{st}{w}"] = float(v)
+    return feats

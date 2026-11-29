@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from turborul.features.tabular import add_rolling_features, feature_names
+from turborul.features.tabular import add_rolling_features, feature_names, last_row_features
 
 
 def _df(n=30):
@@ -56,3 +56,18 @@ def test_windows_do_not_cross_engines():
     # engine 2 cycle 1: mean must be its own value, not mixed with engine 1's last rows
     row = out[(out.unit_id == 2) & (out.cycle == 1)].iloc[0]
     assert row["a_mean5"] == row["a"]
+
+
+def test_fast_last_row_features_match_reference():
+    """The serving fast path must reproduce the training-time feature code exactly."""
+    df = _df(30)
+    df["c"] = np.random.default_rng(1).normal(size=len(df))
+    sensors, windows = ["a", "b", "c"], (5, 10, 20)
+    eng = df[df.unit_id == 2].reset_index(drop=True)
+    ref = add_rolling_features(eng, sensors, windows).iloc[-1]
+    fast = last_row_features(eng[sensors].to_numpy(), eng["cycle"].to_numpy(), sensors, windows)
+    names = feature_names(sensors, windows)
+    assert set(fast) == set(names)
+    np.testing.assert_allclose(
+        [fast[n] for n in names], ref[names].astype(float).to_numpy(), rtol=1e-9, atol=1e-9
+    )

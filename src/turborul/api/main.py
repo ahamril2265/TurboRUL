@@ -16,8 +16,10 @@ from turborul.api.schemas import (
     BatchRequest,
     BatchResponse,
     HealthResponse,
+    ModelInfoResponse,
     PredictionResponse,
     PredictRequest,
+    ThresholdsInfo,
 )
 from turborul.config import Config, HealthConfig, load_config
 from turborul.models.registry import FinalModel, load_final
@@ -66,6 +68,22 @@ def create_app(final_dir: Path | None = None, cfg: Config | None = None) -> Fast
         model: FinalModel = request.app.state.model
         return HealthResponse(
             status="ok", model_version=model.version, model_name=model.meta["model_name"]
+        )
+
+    @app.get("/model", response_model=ModelInfoResponse)
+    def model_info(request: Request) -> ModelInfoResponse:
+        model: FinalModel = request.app.state.model
+        m = model.meta
+        return ModelInfoResponse(
+            model_name=m["model_name"],
+            model_version=model.version,
+            dataset=m.get("dataset", cfg.dataset),
+            rul_cap=m["rul_cap"],
+            min_cycles_required=model.min_cycles,
+            n_features=len(m["features"]),
+            sensors=model.sensors,
+            metrics=m.get("metrics", {}),
+            thresholds=ThresholdsInfo(**cfg.health.model_dump()),
         )
 
     @app.post("/predict", response_model=PredictionResponse)

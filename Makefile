@@ -23,8 +23,8 @@ evaluate:    ## Phase 6: re-evaluate saved models, refresh reports/results.md, e
 serve:       ## Phase 7: FastAPI on http://localhost:8000 (docs at /docs)
 	$(PY) -m uvicorn turborul.api.main:app --host 127.0.0.1 --port 8000
 
-dashboard:   ## Phase 8: Streamlit
-	@echo "TODO (Phase 8)"
+dashboard:   ## Phase 8: Streamlit on http://localhost:8501 (start `make serve` first)
+	$(PY) -m streamlit run src/turborul/dashboard/app.py --server.port 8501
 
 test:
 	$(PY) -m pytest

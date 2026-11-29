@@ -93,3 +93,22 @@ class HealthResponse(BaseModel):
     status: Literal["ok"]
     model_version: str
     model_name: str
+
+
+class ThresholdsInfo(BaseModel):
+    healthy_above: float
+    critical_below: float
+
+
+class ModelInfoResponse(BaseModel):
+    """What the deployed model is and how well it did (from ``models/final/metadata.json``)."""
+
+    model_name: str
+    model_version: str
+    dataset: str
+    rul_cap: int
+    min_cycles_required: int
+    n_features: int
+    sensors: list[str]
+    metrics: dict[str, float]
+    thresholds: ThresholdsInfo
