@@ -101,3 +101,28 @@ Plain-English notes on the concepts used in each phase.
   Bar plot = average |contribution| (global importance). Beeswarm = each dot is one row; colour is
   the feature value (red = high), position is its push on the prediction. Waterfall = the
   breakdown for a single engine.
+
+## Phase 5 — Deep Learning: LSTM
+
+- **Neural network:** layers of simple units. Each unit takes a weighted sum of its inputs and
+  applies a non-linear function. Training adjusts the weights by gradient descent to shrink the
+  loss (here MSE) on the training data.
+- **Why windows:** an LSTM expects a *sequence*. One row cannot show a trend, so each sample is the
+  last 30 cycles of one engine (a 30 x 14 table) with the RUL at the final cycle as label. Stride 1
+  means every cycle ends a window. The network learns its own temporal features, so the hand-made
+  rolling statistics of Phase 4 are not needed.
+- **What an LSTM remembers:** it processes the window one cycle at a time and keeps a memory (cell
+  state). Learned gates decide what to write, keep or forget at each step, so it can hold on to a
+  slow drift over many cycles while ignoring one-cycle noise. The final hidden state summarises the
+  window and a dense layer turns it into one number.
+- **Epochs and batches:** an epoch is one pass over all training windows. Inside an epoch the data
+  is shuffled and fed in batches (256); weights are updated after every batch. Adam is the
+  optimiser; the learning-rate scheduler halves the rate when validation stops improving.
+- **Reading training curves:** both curves falling = learning. Training keeps falling while
+  validation flattens or rises = overfitting (stop, add dropout/less capacity/more data). Both high
+  and flat = underfitting. Early stopping keeps the weights from the best validation epoch.
+- **Target scaling:** targets are divided by the RUL cap (125) so the network outputs numbers near
+  0-1; predictions are multiplied back to cycles before any metric is computed.
+- **Variance across seeds:** weight initialisation and batch order are random, so one run can be
+  lucky. We train 3 seeds and report mean and spread. Seeds fix a run's randomness; they do not
+  make a single run representative.

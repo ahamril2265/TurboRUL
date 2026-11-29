@@ -33,6 +33,7 @@ def log_run(
     params: Mapping[str, object],
     metrics: Mapping[str, float],
     artifacts: list[Path] | None = None,
+    history: list[Mapping[str, float]] | None = None,
     tracking_dir: Path | None = None,
 ) -> str:
     """Create one MLflow run and return its id."""
@@ -40,6 +41,10 @@ def log_run(
     with mlflow.start_run(run_name=run_name) as run:
         mlflow.log_params({k: str(v) for k, v in params.items()})
         mlflow.log_metrics({k: float(v) for k, v in metrics.items()})
+        for row in history or []:  # per-epoch curves: one point per step
+            step = int(row["epoch"])
+            curve = {f"epoch_{k}": float(v) for k, v in row.items() if k != "epoch"}
+            mlflow.log_metrics(curve, step=step)  # prefixed: avoids clashing with final metrics
         for path in artifacts or []:
             mlflow.log_artifact(str(path))
         return run.info.run_id

@@ -130,3 +130,42 @@ Format: one entry per non-trivial choice.
   within noise, so tuning gave no reliable gain. Both clearly beat the best baseline (RF: 17.86).
   The models are saved as `models/xgb_FD001.json` (the tuned one); the choice of final model is
   deferred to Phase 6, not made by peeking at the test set.
+
+## D-13: Window size 30, stride 1, edge padding at the start
+- Phase: 5
+- Decision: Windows of 30 cycles (config `window_size`) over the 14 scaled sensors, one per cycle
+  (16,561 train / 4,070 val). Engines with fewer than 30 cycles so far get their FIRST row repeated
+  at the start. Test uses only the last window per engine (every test engine has >= 31 cycles, so
+  no test window is padded).
+- Alternatives considered: zero padding; dropping the first 29 cycles of each engine; longer or
+  shorter windows (not compared).
+- Why: After Min-Max scaling 0 is a real sensor value, so zero padding would fake a reading.
+  Keeping padded early windows keeps all 4,070 validation rows comparable with the XGBoost
+  validation numbers. Window length was not tuned (spec default).
+
+## D-14: LSTM architecture and training setup
+- Phase: 5
+- Decision: 2-layer LSTM, hidden 64, dropout 0.2 (between LSTM layers and before the output
+  layer), last time step -> Linear -> 1. MSE on targets divided by the RUL cap (125); Adam lr 1e-3,
+  batch 256, ReduceLROnPlateau (x0.5, patience 5), early stopping (patience 15) on validation RMSE
+  in cycles, best weights restored. Deterministic seeds. Checkpoint: `models/lstm_FD001.pt` (seed
+  42). Per-epoch curves are logged to MLflow as `epoch_*` metrics.
+- Alternatives considered: 1D-CNN / CNN+LSTM (optional in spec, skipped); hyper-parameter tuning.
+- Why: Spec defaults; no tuning was done, so the numbers are a first, untuned result. Scaling the
+  target keeps the network output near 0-1.
+- Observation: validation RMSE sits below training RMSE in `lstm_training_curves.png`. This is
+  expected: the training figure is an average over the epoch with dropout active, validation is
+  measured with dropout off. No overfitting is visible (both curves flatten together).
+
+## D-15: Report LSTM over 3 seeds
+- Phase: 5
+- Decision: Train seeds 42, 43, 44 and report seed 42 (`lstm`) plus the mean (`lstm_mean_3_seeds`).
+- Alternatives considered: a single run; picking the best seed.
+- Why: Neural-net results depend on initialisation and batch order, and the test set has only 100
+  engines. Choosing the best seed on test would be selection on the test set.
+- Results (test RMSE / NASA): seed 42 15.07 / 421, seed 43 14.36 / 331, seed 44 14.82 / 376;
+  mean 14.75 +/- 0.29 RMSE and 376 +/- 37 NASA. For comparison xgb_default is 15.32 / 394 and
+  xgb_tuned 15.94 / 418 (single fit each). The LSTM is better on validation (11.5 vs 12.9 RMSE)
+  and about 0.6 RMSE better on test on average, but XGBoost's single result is within the LSTM's
+  seed-to-seed range plus test noise, so the models are close; Phase 6 should look at where each
+  one fails rather than declare a winner.

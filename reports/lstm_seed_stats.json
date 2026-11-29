@@ -1,0 +1,59 @@
+{
+  "mean": {
+    "val_rmse": 11.48134858100392,
+    "val_mae": 8.00766264375583,
+    "val_nasa_score": 8571.162102281653,
+    "val_nasa_score_mean": 2.1059366344672363,
+    "test_rmse": 14.74777986739605,
+    "test_mae": 10.937830719947813,
+    "test_nasa_score": 376.0826351981821,
+    "test_nasa_score_mean": 3.7608263519818212,
+    "test_rmse_capped": 13.545768343105197
+  },
+  "std": {
+    "val_rmse": 0.09370142069605172,
+    "val_mae": 0.1820693580574052,
+    "val_nasa_score": 230.99936938755533,
+    "val_nasa_score_mean": 0.056756601815124305,
+    "test_rmse": 0.29397211695703873,
+    "test_mae": 0.17770773400199805,
+    "test_nasa_score": 36.95463794109089,
+    "test_nasa_score_mean": 0.3695463794109088,
+    "test_rmse_capped": 0.38655003523823334
+  },
+  "per_seed": {
+    "42": {
+      "val_rmse": 11.515181368806918,
+      "val_mae": 7.907043075210046,
+      "val_nasa_score": 8734.042205722379,
+      "val_nasa_score_mean": 2.1459563159023043,
+      "test_rmse": 15.069236895559659,
+      "test_mae": 11.102951526641846,
+      "test_nasa_score": 421.14113819612083,
+      "test_nasa_score_mean": 4.2114113819612085,
+      "test_rmse_capped": 13.936876255284808
+    },
+    "43": {
+      "val_rmse": 11.575389121148001,
+      "val_mae": 8.263229957816057,
+      "val_nasa_score": 8734.964006420243,
+      "val_nasa_score_mean": 2.1461828025602565,
+      "test_rmse": 14.358734812946558,
+      "test_mae": 10.691192903518676,
+      "test_nasa_score": 330.62378756835534,
+      "test_nasa_score_mean": 3.3062378756835535,
+      "test_rmse_capped": 13.01944657511874
+    },
+    "44": {
+      "val_rmse": 11.353475253056837,
+      "val_mae": 7.852714898241387,
+      "val_nasa_score": 8244.480094702332,
+      "val_nasa_score_mean": 2.0256707849391478,
+      "test_rmse": 14.815367893681936,
+      "test_mae": 11.019347729682922,
+      "test_nasa_score": 376.48297983007024,
+      "test_nasa_score_mean": 3.764829798300702,
+      "test_rmse_capped": 13.680982198912043
+    }
+  }
+}

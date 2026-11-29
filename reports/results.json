@@ -53,5 +53,27 @@
     "test_nasa_score": 417.557,
     "test_nasa_score_mean": 4.176,
     "test_rmse_capped": 14.643
+  },
+  "lstm": {
+    "val_rmse": 11.515,
+    "val_mae": 7.907,
+    "val_nasa_score": 8734.042,
+    "val_nasa_score_mean": 2.146,
+    "test_rmse": 15.069,
+    "test_mae": 11.103,
+    "test_nasa_score": 421.141,
+    "test_nasa_score_mean": 4.211,
+    "test_rmse_capped": 13.937
+  },
+  "lstm_mean_3_seeds": {
+    "val_rmse": 11.481,
+    "val_mae": 8.008,
+    "val_nasa_score": 8571.162,
+    "val_nasa_score_mean": 2.106,
+    "test_rmse": 14.748,
+    "test_mae": 10.938,
+    "test_nasa_score": 376.083,
+    "test_nasa_score_mean": 3.761,
+    "test_rmse_capped": 13.546
   }
 }

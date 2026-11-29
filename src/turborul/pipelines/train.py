@@ -36,19 +36,27 @@ def load_processed(cfg: Config) -> dict[str, pd.DataFrame]:
     }
 
 
+def metrics_from_predictions(
+    val_true, val_pred, test_true, test_true_capped, test_pred
+) -> dict[str, float]:
+    """The one place that defines how every model is scored (clipping predictions at 0)."""
+    val_pred, test_pred = np.clip(val_pred, 0, None), np.clip(test_pred, 0, None)
+    m = {f"val_{k}": v for k, v in all_metrics(val_true, val_pred).items()}
+    m.update({f"test_{k}": v for k, v in all_metrics(test_true, test_pred).items()})
+    m["test_rmse_capped"] = all_metrics(test_true_capped, test_pred)["rmse"]
+    return m
+
+
 def evaluate(
     model, data: dict[str, pd.DataFrame], cols: list[str] = FEATURE_COLS
 ) -> dict[str, float]:
     """Validation: every cycle of held-out engines vs capped RUL.
     Test: last cycle of each test engine vs raw true RUL (official protocol); also vs capped."""
     val, test = data["val"], data["test_last"]
-    # Predictions are clipped at 0: a negative remaining life is meaningless.
-    val_pred = np.clip(model.predict(val[cols]), 0, None)
-    test_pred = np.clip(model.predict(test[cols]), 0, None)
-    m = {f"val_{k}": v for k, v in all_metrics(val["rul"], val_pred).items()}
-    m.update({f"test_{k}": v for k, v in all_metrics(test["true_rul"], test_pred).items()})
-    m["test_rmse_capped"] = all_metrics(test["true_rul_capped"], test_pred)["rmse"]
-    return m
+    return metrics_from_predictions(
+        val["rul"], model.predict(val[cols]),
+        test["true_rul"], test["true_rul_capped"], model.predict(test[cols]),
+    )  # fmt: skip
 
 
 def update_results(name: str, metrics: dict[str, float], cfg: Config) -> None:
@@ -91,7 +99,7 @@ def run_baseline(name: str, cfg: Config, data: dict[str, pd.DataFrame]) -> dict[
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--model", default="baselines", choices=[*BASELINE_NAMES, "baselines", "xgb"]
+        "--model", default="baselines", choices=[*BASELINE_NAMES, "baselines", "xgb", "lstm"]
     )
     parser.add_argument("--trials", type=int, default=30, help="Optuna trials (xgb only)")
     args = parser.parse_args()
@@ -100,6 +108,11 @@ def main() -> None:
         from turborul.pipelines.train_xgb import run_xgb
 
         run_xgb(cfg, args.trials)
+        return
+    if args.model == "lstm":
+        from turborul.pipelines.train_lstm import run_lstm
+
+        run_lstm(cfg)
         return
     data = load_processed(cfg)
     names = BASELINE_NAMES if args.model == "baselines" else (args.model,)
